@@ -5,8 +5,9 @@
 
 > **This repository is a fork/recreation of [CopraRNA](https://github.com/PatrickRWright/CopraRNA) v2.1.3**
 > by Patrick R. Wright et al. (Freiburg RNA tools, University of Freiburg). The algorithm and the
-> original implementation are due to the original authors — if you use CopraRNA in your research,
-> please cite their publications (see [Citation](#citation) below).
+> original implementation are due to the original authors, who are **not involved** in the
+> development or maintenance of this fork. If you use CopraRNA in your research, please cite their
+> publications (see [Citation](#citation) below).
 >
 > This fork keeps CopraRNA runnable and maintainable on current systems. What changed:
 >
@@ -39,7 +40,7 @@ For testing or ad hoc use of CopraRNA, you can use the upstream webinterface at 
 **==> [Freiburg RNA tools CopraRNA webserver](http://rna.informatik.uni-freiburg.de/CopraRNA/) <==**
 
 ## Citation
-If you use CopraRNA, please cite our articles
+If you use CopraRNA, please cite the original publications:
 - [Comparative genomics boosts target prediction for bacterial small RNAs](http://dx.doi.org/10.1073/pnas.1303248110)
   Patrick R. Wright, Andreas S. Richter, Kai Papenfort, Martin Mann, Jörg Vogel, Wolfgang R. Hess, Rolf Backofenb, and Jens Georg
   Proceedings of the National Academy of Sciences of the USA, 110, E3487-E3496, 2013, DOI(10.1073/pnas.1303248110).
