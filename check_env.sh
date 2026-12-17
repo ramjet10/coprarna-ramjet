@@ -2,13 +2,22 @@
 # Smoke-test every CopraRNA dependency. Run via: pixi run check-env
 set -u
 FAIL=0
+CHECK_TIMEOUT=60   # seconds; any check taking longer is reported as hung
 
+# stdin is closed for every check so no binary can block waiting for input,
+# and a hard timeout turns a hang into a FAIL line instead of freezing the
+# whole smoke test (timeout exit code 124 = killed by `timeout`).
 check() {
     local desc="$1"; shift
-    if "$@" >/dev/null 2>&1; then
+    timeout "$CHECK_TIMEOUT" "$@" </dev/null >/dev/null 2>&1
+    local rc=$?
+    if [ "$rc" -eq 0 ]; then
         echo "  OK   $desc"
+    elif [ "$rc" -eq 124 ]; then
+        echo "  FAIL $desc  (hung: killed after ${CHECK_TIMEOUT}s timeout)"
+        FAIL=1
     else
-        echo "  FAIL $desc"
+        echo "  FAIL $desc  (exit code $rc)"
         FAIL=1
     fi
 }
