@@ -1,9 +1,7 @@
 /.project
 /.pixi/
 /.ryhb_prep/
-/test_run_ryhb/
-/test_run_ryhb_enrich/
-/test_run_mqsRNA7/
+/test_run_*/
 
 # user-provided sequence inputs at the repo root
 /mqsRNA7.fasta
