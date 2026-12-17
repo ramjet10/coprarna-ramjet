@@ -35,7 +35,6 @@ check "gawk"               gawk --version
 check "sed"                sed --version
 check "grep -P (PCRE)"     bash -c "echo x | grep -P 'x'"
 check "sort -g"            bash -c "echo 1.5 | sort -g"
-check "phantomjs"          phantomjs --version
 
 echo
 echo "== Perl modules =="
@@ -51,7 +50,8 @@ check "R: pheatmap"          R --slave -e 'require(pheatmap)'
 
 echo
 echo "== Python packages =="
-check "python: suds" python -c 'import suds, suds.client, suds.metrics'
+check "python: numpy"      python -c 'import numpy'
+check "python: matplotlib" python -c 'import matplotlib'
 
 echo
 if [ "$FAIL" -eq 0 ]; then

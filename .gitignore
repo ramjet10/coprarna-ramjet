@@ -2,10 +2,17 @@
 /.pixi/
 /.ryhb_prep/
 /test_run_ryhb/
+/test_run_ryhb_enrich/
 /test_run_mqsRNA7/
 
 # user-provided sequence inputs at the repo root
 /mqsRNA7.fasta
+
+# local GO annotation cache (gene2go.gz, downloaded on first enrichment run)
+/data_cache/
+
+# Python bytecode
+__pycache__/
 
 # CopraRNA run artifacts, in case a run is started in the repo root
 # (the pipeline writes all of its output into the current directory)

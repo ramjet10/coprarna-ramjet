@@ -8,13 +8,9 @@ platforms = ["linux-64"]
 [dependencies]
 # --- pinned: newer/older versions break the pipeline ---
 # intarna: 3.x removed --outCsvCols/E_norm/seed CSV columns used by CopraRNA.
-# Build pl5321h7ff8a90_2 pins boost-cpp >=1.74,<1.74.1 (boost 1.74 has icu-68
-# builds, required by phantomjs 2.1.1). Newer builds either have an unversioned
-# boost-cpp dep (recipe bug -> wrong SONAMEs at runtime) or need icu >=70.
-intarna = { version = "=2.4.1", build = "pl5321h7ff8a90_2" }
+intarna = "=2.4.1"
 emboss = "=6.6.0"         # last EMBOSS release shipping distmat (used for 16S distance matrix)
 domclust = "=1.2.8a"      # no newer release exists
-phantomjs = "=2.1.1"      # only used for optional --enrich heatmap rasterization
 
 # --- updated to latest compatible versions ---
 blast = "*"               # blast+ (replaces legacy formatdb/blastall)
@@ -32,7 +28,8 @@ r-seqinr = "*"
 r-robustrankaggreg = "*"
 r-pheatmap = "*"
 python = "*"
-suds = "*"                # SOAP client for DAVID enrichment (replaces dead suds-jurko)
+numpy = "*"               # enrichment matrix in enrichment_heatmap.py
+matplotlib-base = "*"     # functional enrichment heatmap (enrichment_heatmap.py)
 imagemagick = "*"         # convert: postscript -> png for regions plots
 bzip2 = "*"
 zip = "*"
@@ -40,9 +37,6 @@ coreutils = "*"
 gawk = "*"
 sed = "*"
 grep = "*"
-
-[target.linux-64.activation]
-scripts = ["pixi/activate.sh"]
 
 [tasks]
 # pixi runs named tasks with cwd = workspace root, so the task explicitly cds

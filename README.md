@@ -15,9 +15,12 @@
 >   legacy conda/bioconda installation; everything runs through `pixi run` with no manual activation.
 > - **Migrated from legacy BLAST to blast+**: `formatdb`/`blastall` replaced by
 >   `makeblastdb`/`blastp` (the legacy binaries are no longer installable on modern systems).
-> - **Hardened functional enrichment**: the DAVID webservice (`david-d.ncifcrf.gov`) is permanently
->   offline. The `--enrich` option now fails fast and cleanly (60 s timeout, non-fatal fallback
->   message in `Enrichment/termClusterReport.txt`) instead of hanging or crashing the run.
+> - **Replaced the dead DAVID webservice with local GO + KEGG enrichment**: the DAVID webservice
+>   (`david-d.ncifcrf.gov`) is permanently offline. `--enrich` now runs a local enrichment engine
+>   (`coprarna_aux/enrich_local.py`): hypergeometric test with Benjamini-Hochberg FDR correction
+>   against NCBI gene2go GO annotations and KEGG organism-specific pathways. Each source is
+>   independent and non-fatal; results go to `Enrichment/enrichment_GO.tsv`,
+>   `Enrichment/enrichment_KEGG.tsv`, `Enrichment/aux_table.csv` and a matplotlib heatmap.
 > - **Environment smoke test**: `pixi run check-env` validates every dependency before you run.
 > - **Verified end-to-end** with a real prediction (RyhB family: *E. coli* K-12, *Shigella flexneri*,
 >   *Salmonella* Typhimurium); helper script `build_ryhb_input.pl` shows how to build such inputs.
@@ -95,7 +98,8 @@ pixi run check-env
 
 This smoke-tests every dependency: all required binaries (IntaRNA, mafft, clustalo, `distmat`,
 `fneighbor`, domclust, `makeblastdb`/`blastp`, R, perl, python, ImageMagick `convert`, zip),
-the required perl modules, the R packages, and the python SOAP client. All lines should read `OK`.
+the required perl modules, the R packages, and the python packages (`numpy`, `matplotlib`).
+All lines should read `OK`.
 
 ## <a name="deps" /> Dependency notes
 
@@ -104,13 +108,12 @@ newer (or different) versions break the pipeline:
 
 | Package | Pin | Reason |
 |---|---|---|
-| `intarna` | `=2.4.1`, build `pl5321h7ff8a90_2` | IntaRNA 3.x removed the `--outCsvCols`/`E_norm`/seed CSV columns that CopraRNA parses. The pinned build additionally keeps boost-cpp 1.74 (icu-68), which phantomjs 2.1.1 requires; newer builds either declare an unversioned boost-cpp dependency or need icu ≥ 70. |
+| `intarna` | `=2.4.1` | IntaRNA 3.x removed the `--outCsvCols`/`E_norm`/seed CSV columns that CopraRNA parses. |
 | `emboss` | `=6.6.0` | Last EMBOSS release shipping `distmat` (16S distance matrix; removed in EMBOSS 7.x). |
 | `domclust` | `=1.2.8a` | No newer release exists. |
-| `phantomjs` | `=2.1.1` | Only used to rasterize the optional `--enrich` heatmap; needs the boost/icu combination above. |
 
 Everything else — `blast` (blast+), `mafft`, `clustalo`, `embassy-phylip` (`fneighbor`), perl +
-BioPerl/Bio-EUtilities, R + `seqinr`/`robustrankaggreg`/`pheatmap`, python + `suds`,
+BioPerl/Bio-EUtilities, R + `seqinr`/`robustrankaggreg`/`pheatmap`, python + `numpy`/`matplotlib`,
 ImageMagick, and the GNU coreutils — is at the latest available version. The complete, exact
 dependency set is recorded in [`pixi.lock`](pixi.lock).
 
@@ -136,8 +139,11 @@ Notes:
   accessions (`NC_XXXXXX` / `NZ_*`) listed in `coprarna_aux/kegg2refseqnew.csv`; no gap characters;
   the first sequence is the organism of interest. Genomes for all organisms are downloaded
   automatically (or can be pre-placed as `.gb` files in the run directory to skip the download).
-- `--enrich` expects the DAVID webservice, which is currently offline. The run still completes;
-  `Enrichment/termClusterReport.txt` will contain a fallback message instead of an enrichment.
+- `--enrich`: computes local GO (NCBI gene2go) + KEGG pathway enrichment for the given amount
+  of top predictions. The first run downloads gene2go.gz (~1.4 GB) once into the repository's
+  `data_cache/` directory and reuses it afterwards. Both sources are optional and non-fatal:
+  organisms without GO/KEGG annotations simply produce no enrichment (a notice is written to
+  `Enrichment/enrichment_unavailable.txt`).
 
 The following options are available:
 
@@ -161,7 +167,7 @@ The following options are available:
     - '2' for overall consensus based prediction
 - `--verbose` : switch to print verbose output to terminal during computation (def:off)
 - `--noclean` : switch to prevent removal of temporary files (def:off)
-- `--enrich` : if entered then DAVID-WS functional enrichment is calculated with given amount of top predictions (def:off; webservice currently offline — see notes above)
+- `--enrich` : if entered then local GO/KEGG functional enrichment is calculated for the given amount of top predictions (def:off; see notes above)
 - `--nooi` : if set then the CopraRNA2 prediction mode is set not to focus on the organism of interest (def:off)
 - `--ooifilt` : post processing filter for organism of interest p-value 0=off (def:0)
 - `--root` : specifies root function to apply to the weights (def:1)

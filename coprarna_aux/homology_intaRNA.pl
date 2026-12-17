@@ -502,43 +502,34 @@ system $PATH_COPRA_SUBSCRIPTS . "print_archive_README.pl > README.txt";
 
 if ($enrich) { ## edit 2.0.5.1 // ## edit 2.0.6 changes in file names
 
-    ##### create DAVID enrichment table
-    ## this has all been changed to python in version 2.0.3.1 because the DAVID-WS perl client was flawed
-    system $PATH_COPRA_SUBSCRIPTS . "DAVIDWebService_CopraRNA.py CopraRNA_result_all.csv $enrich > DAVID_enrichment_temp.txt"; ## edit 2.0.5.1 // added $enrich as input 
-    system "grep -P 'termName\\s=|categoryName\\s=|score\\s=|listHits\\s=|percent\\s=|ease\\s=|geneIds\\s=|listTotals\\s=|popHits\\s=|popTotals\\s=|foldEnrichment\\s=|bonferroni\\s=|benjamini\\s=|afdr\\s=' DAVID_enrichment_temp.txt | sed 's/^[ ]*//g' | sed 's/ = /=/g' | sed 's/, /,/g' > DAVID_enrichment_grepped_temp.txt"; ## edit 2.0.6 // only removing obsolete spaces and keeping others
-    system $PATH_COPRA_SUBSCRIPTS . "make_enrichment_table_from_py_output.pl DAVID_enrichment_grepped_temp.txt > termClusterReport.txt"; ## edit 2.0.3.1
+    ##### local GO/KEGG enrichment (replaces the dead DAVID webservice)
+    system $PATH_COPRA_SUBSCRIPTS . "enrich_local.py CopraRNA_result_all.csv $enrich --cache-dir $PATH_COPRA_SUBSCRIPTS/../data_cache";
 
-    # check whether DAVID actually returned an enrichment table; if not (e.g. the
-    # DAVID webservice is unreachable/dead), write a fallback message and skip the
-    # heatmap visualization instead of cascading R/phantomjs errors
+    # enrichment is available when at least one source (GO or KEGG) returned
+    # at least one significant term (the TSVs always exist, header-only when
+    # a source is unavailable or found nothing significant)
     my $enrichment_ok = 0;
-    if (open(MYDATA, "termClusterReport.txt")) {
-        my @enrichment_lines = <MYDATA>;
-        close MYDATA;
-        $enrichment_ok = 1 if (scalar(@enrichment_lines) && $enrichment_lines[0] !~ /^\s*$/);
+    foreach my $tsv ("enrichment_GO.tsv", "enrichment_KEGG.tsv") {
+        if (open(MYDATA, $tsv)) {
+            my @enrichment_lines = <MYDATA>;
+            close MYDATA;
+            $enrichment_ok = 1 if (scalar(@enrichment_lines) > 1);
+        }
     }
 
     unless($enrichment_ok) {
-        system "echo -e 'If you are reading this, then your prediction did not return an enrichment, your organism of interest is not in the DAVID database\nor the DAVID webservice is/was termporarily down. You can either rerun your CopraRNA\nprediction or create your enrichment manually at the DAVID homepage.' > termClusterReport.txt";
+        system "echo 'No functional enrichment could be computed for this prediction: either the organism of interest has no GO/KEGG annotations available, or none of the predicted targets was significantly enriched. GO annotations: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2go.gz // KEGG organisms: https://rest.kegg.jp/list/organism' > enrichment_unavailable.txt";
     }
 
-    ##### end DAVID enrichment
+    ##### end local enrichment
 
-    if ($enrichment_ok) { ## only visualize when DAVID returned actual enrichment terms
+    if ($enrichment_ok) { ## only visualize when at least one source returned terms
 
-    ## enrichment visualization ## edit 1.2.5
-    system "cp $PATH_COPRA_SUBSCRIPTS" . "copra_heatmap.html ."; ## edit 1.2.5 ## edit 1.2.7 (edited html file)
-    system "R --slave -f " . $PATH_COPRA_SUBSCRIPTS . "extract_functional_enriched.R --args CopraRNA_result_all.csv termClusterReport.txt enrichment.txt"; ## edit 1.2.5 ## edit 1.2.7 (edited R code) ## edit 2.0.5.1 added args
-    system $PATH_COPRA_SUBSCRIPTS . "make_heatmap_json.pl enrichment.txt"; ## edit 1.2.5
-    system "cp $PATH_COPRA_SUBSCRIPTS" . "index-thumb.html ."; ## edit 1.2.5
-    system "cp $PATH_COPRA_SUBSCRIPTS" . "index-pdf.html ."; ## edit 1.2.6
-    system "phantomjs " . $PATH_COPRA_SUBSCRIPTS . "rasterize.js " . "./index-thumb.html enriched_heatmap_big.png"; ## edit 2.0.6 // phantomjs now via conda and in path
-    system "phantomjs " . $PATH_COPRA_SUBSCRIPTS . "rasterize.js " . "./index-pdf.html enriched_heatmap_big.pdf"; ## edit 2.0.6
-    system "rm index-thumb.html"; ## edit 1.2.5
-    system "rm index-pdf.html"; ## edit 1.2.6
+    ## enrichment visualization ## edit 2.0.6 // python heatmap replaces the old R + phantomjs chain
+    system $PATH_COPRA_SUBSCRIPTS . "enrichment_heatmap.py CopraRNA_result_all.csv";
     ## end add enrichment vis
     } else {
-        print "DAVID enrichment unavailable (webservice unreachable); skipping enrichment heatmap.\n" if ($verbose);
+        print "No significant enrichment found; skipping enrichment heatmap.\n" if ($verbose);
     }
 }
 

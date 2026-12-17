@@ -63,7 +63,6 @@ my $COPRARNA_VERSION="2.1.3";
 # DomClust 1.2.8a                                                      // conda install domclust
 # MAFFT 7.310                                                          // conda install mafft
 # clustalo 1.2.3                                                       // conda install clustalo
-# phantomjs 2.1.1-0                                                    // conda install phantomjs
 
 ### Perl (5.22.0) Module(s):                                           // conda install perl
 
@@ -81,21 +80,25 @@ my $COPRARNA_VERSION="2.1.3";
 # robustrankaggreg 1.1                                                 // conda install r-robustrankaggreg
 # pheatmap 1.0.8                                                       // conda install r-pheatmap
 
-### python 2.7.13                                                      // conda install python
+### python 3                                                       // conda install python
 
 ## packages:
 # sys                                                                  // available from conda python
 # logging                                                              // available from conda python
 # traceback                                                            // available from conda python 
-# suds.metrics (suds-jurko 0.6)                                        // conda install suds-jurko
-# suds         (suds-jurko 0.6)                                        // conda install suds-jurko
-# suds.client  (suds-jurko 0.6)                                        // conda install suds-jurko
 # datetime                                                             // available from conda python
+# numpy                                                                // conda install numpy        (enrichment heatmap)
+# matplotlib                                                           // conda install matplotlib-base (enrichment heatmap)
 
 #####################################################
 
 #### changelog
 
+# fork       : replaced the DAVID-WS enrichment with a local GO (NCBI gene2go)
+#              + KEGG pathway enrichment engine (coprarna_aux/enrich_local.py)
+#              and a matplotlib heatmap (coprarna_aux/enrichment_heatmap.py);
+#              removed the phantomjs/R rasterization chain (see README)
+#
 # v2.1.3   : input sRNA file is kept, updated organisms-list
 #
 # v2.1.2   : added R downstream ooi false positive removal
@@ -254,7 +257,7 @@ print "\nCopraRNA $COPRARNA_VERSION\n\n",
 " --verbose                 switch to print verbose output to terminal during computation (def:off)\n",  ## edit 2.0.5.1
 " --websrv                  switch to provide webserver output files (def:off)\n",  ## edit 2.0.5.1
 " --noclean                 switch to prevent removal of temporary files (def:off)\n",  ## edit 2.0.5.1
-" --enrich                  if entered then DAVID-WS functional enrichment is calculated with given amount of top predictions (def:off)\n",  ## edit 2.0.5.1
+" --enrich                  if entered then local GO/KEGG functional enrichment is calculated for the given amount of top predictions (def:off)\n",  ## fork: local GO/KEGG enrichment replaces DAVID-WS
 " --nooi                    if set then the CopraRNA2 prediction mode is set not to focus on the organism of interest (def:off)\n",  ## edit 2.0.6
 " --ooifilt                 post processing filter for organism of interest p-value 0=off (def:0)\n",
 " --root                    specifies root function to apply to the weights (def:1)\n",
@@ -402,24 +405,13 @@ chomp $organismOfInterest;
 my $MainFinalCSV = $organismOfInterest . "_upfromstartpos_" . $upstream . "_down_" . $downstream . "_opt.intarna.csv"; ## edit 2.0.5.1
 
 if ($enrich) { ## edit 2.0.5.1
-    # add IntaRNA single organisms chart reports for aux enrichment // sort by p-value
+    # add IntaRNA single organisms table for aux enrichment // sort by p-value
     print "Performing auxiliary enrichment\n" if ($verbose);
     system "env LC_ALL=C sort -t';' -g -k36 $MainFinalCSV -o intarna_websrv_table.csv";
     system $PATH_COPRA . "coprarna_aux/add_GI_genename_annotation_intarna.pl";
-    system $PATH_COPRA . "coprarna_aux/DAVIDWebService_IntaRNA_chartReport.py intarna_websrv_table_ncbi.csv $enrich > IntaRNA_chartReport.txt"; ## edit 2.0.6 // aux einrich for same amout as regular enrichment
-    system "grep -P 'geneIds\\s=|termName\\s=' IntaRNA_chartReport.txt | sed 's/^[ ]*//g' | sed 's/ = /=/g' | sed 's/, /,/g' | sed 's/\"//g' > IntaRNA_chartReport_grepped.txt"; ## edit 2.0.6 // no longer removing all spaces
-    system $PATH_COPRA . "coprarna_aux/find_single_specific_targets_in_termCluster.pl > org_of_interest_aux_enrichment.txt";
-    ## edit 2.0.6 new aux table
-    system "echo 'locus_tag,start_tar,stop_tar,start_query,stop_query,energy,p-value,gene_name,gene_id,annotation,functional_terms' > aux_table.csv";
-    system "awk -F';' '{ print \$1\",\"\$9\",\"\$10\",\"\$11\",\"\$12\",\"\$15\",\"\$36\",\"\$37\",\"\$38\",\"\$39 }' intarna_websrv_table_ncbi.csv > intarna_websrv_table_ncbi_awk.csv";
-    my $aux_gids = `grep -oP ';\\d+\\(' org_of_interest_aux_enrichment.txt | sed 's/[;(]//g' | sort -u | tr '\n' ';'`;
-    chop $aux_gids; # remove trailing ';' 
-    my @split_aux_gids = split(/;/, $aux_gids);
-    foreach(@split_aux_gids) {
-        system "grep -P ',$_,' intarna_websrv_table_ncbi_awk.csv | tr '\n' ',' >> aux_table.csv";
-        system "grep -P '$_' org_of_interest_aux_enrichment.txt | awk -F';' '{ print \$1 }' | tr '\n' ';' | sed 's/,/ /' | sed 's/.\$//' >> aux_table.csv";
-        system "echo >> aux_table.csv";
-    }
+    # local GO/KEGG enrichment of the single-organism IntaRNA targets
+    # (replaces the dead DAVID webservice chart report)
+    system $PATH_COPRA . "coprarna_aux/enrich_local.py intarna_websrv_table_ncbi.csv $enrich --aux --ooi $organismOfInterest --cache-dir $PATH_COPRA/data_cache --out aux_table.csv";
 }
 
 # output warnings
@@ -455,7 +447,7 @@ unless ($noclean) {
 
     print "Cleaning run directory\n" if ($verbose);
 
-    system "rm -f enrichment.txt *DAVID* IntaRNA* intarna*" if ($enrich);
+    system "rm -f IntaRNA* intarna*" if ($enrich);
     system "rm *IntaRNA1_ui* *top_targets*" if ($websrv);
     system "rm *.gb";
     system "rm *pvsample*" if ($cop1);
@@ -504,12 +496,11 @@ unless ($noclean) {
 
     if ($enrich) { 
         system "mkdir Enrichment";
-        # heatmap files only exist if the DAVID webservice returned enrichment
-        system "mv copra_heatmap.html Enrichment" if (-e "copra_heatmap.html");
-        system "mv copraRNA.json Enrichment" if (-e "copraRNA.json");
+        # enrichment files only exist if GO/KEGG returned enrichment terms
+        system "mv enrichment_GO.tsv Enrichment" if (-e "enrichment_GO.tsv");
+        system "mv enrichment_KEGG.tsv Enrichment" if (-e "enrichment_KEGG.tsv");
         system "mv enriched_heatmap_big* Enrichment" if (glob("enriched_heatmap_big*"));
-        system "mv termClusterReport.txt Enrichment";
-        system "rm org_of_interest_aux_enrichment.txt";
+        system "mv enrichment_unavailable.txt Enrichment" if (-e "enrichment_unavailable.txt");
         system "mv aux_table.csv Enrichment";
     }
 
