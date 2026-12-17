@@ -45,5 +45,8 @@ grep = "*"
 scripts = ["pixi/activate.sh"]
 
 [tasks]
-coprarna = { cmd = "$PIXI_PROJECT_ROOT/CopraRNA2.pl", description = "Run CopraRNA2: pixi run coprarna -- --srnaseq input_sRNA.fa --cores 8" }
+# pixi runs named tasks with cwd = workspace root, so the task explicitly cds
+# into the directory pixi was invoked from (INIT_CWD) before starting CopraRNA,
+# which writes all of its output into the current working directory.
+coprarna = { cmd = "cd \"$INIT_CWD\" && \"$PIXI_PROJECT_ROOT/CopraRNA2.pl\"", description = "Run CopraRNA2 in the current directory: pixi run coprarna -- --srnaseq input_sRNA.fa --cores 8" }
 check-env = { cmd = "bash $PIXI_PROJECT_ROOT/check_env.sh", description = "Smoke-test every dependency binary/library" }
