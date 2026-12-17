@@ -3,3 +3,34 @@
 /.ryhb_prep/
 /test_run_ryhb/
 /test_run_mqsRNA7/
+
+# user-provided sequence inputs at the repo root
+/mqsRNA7.fasta
+
+# CopraRNA run artifacts, in case a run is started in the repo root
+# (the pipeline writes all of its output into the current directory)
+/input_sRNA.fa
+/ncrna.fa
+/*.gb
+/all.fas*
+/CopraRNA_option_file.txt
+/CopraRNA2_prep*
+/CopraRNA2_pvalues.txt
+/find_gaps.txt
+/duplicated_CDS.txt
+/gene_CDS_exception.txt
+/err.log
+/run.log
+*_upfromstartpos_*
+*.intarna.csv
+/CopraRNA_result*.csv
+/zscore.weight
+/cluster.tab
+/evo_alignments.zip
+/sRNA_conservation_heatmap.pdf
+/FASTA/
+/IntaRNA/
+/Phylogeny/
+/Rdata/
+/Regions_plots/
+/all_predictions/
