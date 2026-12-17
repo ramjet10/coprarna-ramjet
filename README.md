@@ -1,4 +1,4 @@
-# CopraRNA [![GitHub](https://img.shields.io/github/tag/PatrickRWright/CopraRNA.svg)](https://github.com/PatrickRWright/CopraRNA/releases)  [![Bioconda](https://anaconda.org/bioconda/coprarna/badges/version.svg)](https://anaconda.org/bioconda/coprarna) [![Docker Repository on Quay](https://quay.io/repository/biocontainers/coprarna/status "Docker Repository on Quay")](https://quay.io/repository/biocontainers/coprarna)
+# CopraRNA [![GitHub](https://img.shields.io/github/tag/PatrickRWright/CopraRNA.svg)](https://github.com/PatrickRWright/CopraRNA/releases)
 ![CopraRNA](https://raw.githubusercontent.com/PatrickRWright/CopraRNA/master/copra_sRNA.jpg "CopraRNA")
 
 **Phylogenetic target prediction for prokaryotic *trans*-acting small RNAs**
@@ -57,7 +57,6 @@ The following topics are covered by this documentation:
   - [Installation via pixi](#instpixi)
   - [Verifying the installation](#instverify)
   - [Dependency notes](#deps)
-  - [Legacy installation via conda / docker](#instconda)
 - [Usage and Parameters](#usage)
 - [Update CopraRNA available organisms](#updateava)
 
@@ -114,24 +113,6 @@ Everything else — `blast` (blast+), `mafft`, `clustalo`, `embassy-phylip` (`fn
 BioPerl/Bio-EUtilities, R + `seqinr`/`robustrankaggreg`/`pheatmap`, python + `suds`,
 ImageMagick, and the GNU coreutils — is at the latest available version. The complete, exact
 dependency set is recorded in [`pixi.lock`](pixi.lock).
-
-## <a name="instconda" /> Legacy installation via conda / docker
-
-The original bioconda package and docker container still exist and install the **upstream**
-pipeline (legacy `blastall`, unhardened DAVID enrichment). The blast+ migration and DAVID
-fail-fast changes of this fork are **not** part of those packages — use the pixi installation
-above to get them.
-
-```bash
-conda create -n coprarnaenv -c bioconda -c conda-forge coprarna
-source activate coprarnaenv
-```
-
-or via [docker](https://docs.docker.com/engine/installation/):
-
-```bash
-docker run -i -t quay.io/biocontainers/coprarna:2.1.0--0 /bin/bash
-```
 
 <br /><br />
 <a name="usage" />
