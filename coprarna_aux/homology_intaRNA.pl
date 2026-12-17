@@ -77,6 +77,10 @@ close MYDATA;
 foreach(@keggtorefseqnew) {
     # split off quadruplecode (pseudokegg id)
     my @split = split("\t", $_);
+    # kegg2refseqnew.csv contains blank and malformed lines (e.g. stray
+    # organism-code lines); they carry no RefSeq mapping, so skip them
+    # instead of warning about undefined fields
+    next unless defined $split[1];
     my $all_refseqs = $split[1];
     chomp $all_refseqs;
     # split up refseq ids
