@@ -1,0 +1,49 @@
+[workspace]
+name = "coprarna"
+version = "2.1.3"
+description = "CopraRNA - phylogenetic target prediction for prokaryotic trans-acting small RNAs"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+[dependencies]
+# --- pinned: newer/older versions break the pipeline ---
+# intarna: 3.x removed --outCsvCols/E_norm/seed CSV columns used by CopraRNA.
+# Build pl5321h7ff8a90_2 pins boost-cpp >=1.74,<1.74.1 (boost 1.74 has icu-68
+# builds, required by phantomjs 2.1.1). Newer builds either have an unversioned
+# boost-cpp dep (recipe bug -> wrong SONAMEs at runtime) or need icu >=70.
+intarna = { version = "=2.4.1", build = "pl5321h7ff8a90_2" }
+emboss = "=6.6.0"         # last EMBOSS release shipping distmat (used for 16S distance matrix)
+domclust = "=1.2.8a"      # no newer release exists
+phantomjs = "=2.1.1"      # only used for optional --enrich heatmap rasterization
+
+# --- updated to latest compatible versions ---
+blast = "*"               # blast+ (replaces legacy formatdb/blastall)
+mafft = "*"
+clustalo = "*"
+embassy-phylip = "*"      # fneighbor (UPGMA tree from distance matrix)
+perl = "*"
+perl-bioperl = "*"
+perl-bio-eutilities = "*"
+perl-getopt-long = "*"
+perl-list-moreutils = "*"
+perl-parallel-forkmanager = "*"
+r-base = "*"
+r-seqinr = "*"
+r-robustrankaggreg = "*"
+r-pheatmap = "*"
+python = "*"
+suds = "*"                # SOAP client for DAVID enrichment (replaces dead suds-jurko)
+imagemagick = "*"         # convert: postscript -> png for regions plots
+bzip2 = "*"
+zip = "*"
+coreutils = "*"
+gawk = "*"
+sed = "*"
+grep = "*"
+
+[target.linux-64.activation]
+scripts = ["pixi/activate.sh"]
+
+[tasks]
+coprarna = { cmd = "$PIXI_PROJECT_ROOT/CopraRNA2.pl", description = "Run CopraRNA2: pixi run coprarna -- --srnaseq input_sRNA.fa --cores 8" }
+check-env = { cmd = "bash $PIXI_PROJECT_ROOT/check_env.sh", description = "Smoke-test every dependency binary/library" }
