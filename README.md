@@ -35,10 +35,6 @@ on a machine with at least 8 GB of memory.
 CopraRNA produces a lot of file I/O. It is suggested to run CopraRNA in a dedicated
 empty directory to avoid unexpected behavior.
 
-For testing or ad hoc use of CopraRNA, you can use the upstream webinterface at the
-
-**==> [Freiburg RNA tools CopraRNA webserver](http://rna.informatik.uni-freiburg.de/CopraRNA/) <==**
-
 ## Citation
 If you use CopraRNA, please cite the original publications:
 - [Comparative genomics boosts target prediction for bacterial small RNAs](http://dx.doi.org/10.1073/pnas.1303248110)
@@ -183,7 +179,6 @@ The following options are available:
     - '1' for organism of interest based consensus
     - '2' for overall consensus based prediction
 - `--verbose` : switch to print verbose output to terminal during computation (def:off)
-- `--websrv` : switch to provide webserver output files (def:off)
 - `--noclean` : switch to prevent removal of temporary files (def:off)
 - `--enrich` : if entered then DAVID-WS functional enrichment is calculated with given amount of top predictions (def:off; webservice currently offline — see notes above)
 - `--nooi` : if set then the CopraRNA2 prediction mode is set not to focus on the organism of interest (def:off)
