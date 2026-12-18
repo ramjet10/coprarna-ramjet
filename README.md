@@ -19,11 +19,10 @@
 >   fork's `--enrich` runs a fully local enrichment engine (`coprarna_aux/enrich_local.py`):
 >   hypergeometric test with Benjamini-Hochberg FDR correction against NCBI gene2go GO
 >   annotations and KEGG organism-specific pathways — reproducible, offline, no session or
->   login. The original **DAVID** enrichment is restored as a third, selectable source: the
->   endpoint CopraRNA used (`david-d.ncifcrf.gov`) is dead, but DAVID itself moved to
->   <https://davidbioinformatics.nih.gov> in March 2024 and is actively maintained (2025
->   update: [NAR 54(W1):W367–W373](https://doi.org/10.1093/nar/gkag470)); its SOAP web service
->   now requires a registered email (`--david-email`). Sources combine arbitrarily via
+>   login. The original **DAVID** enrichment is restored as a third, selectable source: this
+>   version points to DAVID's current server (<https://davidbioinformatics.nih.gov>), otherwise
+>   the functionality is the same as in the original pipeline — except that the web service now
+>   requires a registered email (`--david-email`). Sources combine arbitrarily via
 >   `--enrich-go` / `--enrich-kegg` / `--enrich-david` (def: `go,kegg`, or `david` — the
 >   original pipeline behavior — if `--david-email` is set). DAVID results keep the original
 >   `termClusterReport.txt` format (plus a heatmap-compatible TSV); every selected source feeds
@@ -163,9 +162,9 @@ Notes:
   - The local sources download gene2go.gz (~1.4 GB) once into the repository's `data_cache/`
     directory on the first run and reuse it afterwards. Both are optional and non-fatal:
     organisms without GO/KEGG annotations simply produce no enrichment.
-  - DAVID: the web service moved to <https://davidbioinformatics.nih.gov> and now requires a
-    registered email — pass it with `--david-email` (it is only used to authenticate against
-    DAVID at runtime). Register at
+  - DAVID: this version points to DAVID's current server, <https://davidbioinformatics.nih.gov>;
+    its web service requires a registered email — pass it with `--david-email` (it is only used
+    to authenticate against DAVID at runtime). Register at
     <https://davidbioinformatics.nih.gov/webservice/register.htm> (organization email).
     `--enrich-david` without a (registered) email prints a warning and skips DAVID while the
     other sources continue. If no source
