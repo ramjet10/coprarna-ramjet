@@ -2,8 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 enrich_local.py -- local GO + KEGG functional enrichment of CopraRNA target
-predictions. Replaces the discontinued DAVID webservice (david-d.ncifcrf.gov)
-as the enrichment engine of CopraRNA.
+predictions. Replaces the legacy DAVID webservice endpoint
+(david-d.ncifcrf.gov, which no longer resolves; DAVID itself moved to
+davidbioinformatics.nih.gov and remains maintained) as the enrichment
+engine of CopraRNA.
 
 Two independent, non-fatal sources:
 
@@ -635,7 +637,7 @@ def main(argv=None):
     global AUX_MODE
     ap = argparse.ArgumentParser(
         description="Local GO/KEGG functional enrichment for CopraRNA "
-                    "predictions (replaces the DAVID webservice).")
+                    "predictions (replaces the legacy DAVID webservice).")
     ap.add_argument("result",
                     help="CopraRNA_result_all.csv (main mode) or "
                          "intarna_websrv_table_ncbi.csv (--aux mode)")

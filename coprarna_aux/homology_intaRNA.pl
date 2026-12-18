@@ -528,7 +528,7 @@ system $PATH_COPRA_SUBSCRIPTS . "print_archive_README.pl > README.txt";
 
 if ($enrich) { ## edit 2.0.5.1 // ## edit 2.0.6 changes in file names
 
-    ##### local GO/KEGG enrichment (replaces the dead DAVID webservice)
+    ##### local GO/KEGG enrichment (replaces the legacy DAVID webservice)
     system $PATH_COPRA_SUBSCRIPTS . "enrich_local.py CopraRNA_result_all.csv $enrich --cache-dir $PATH_COPRA_SUBSCRIPTS/../data_cache";
 
     # enrichment is available when at least one source (GO or KEGG) returned

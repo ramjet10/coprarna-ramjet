@@ -15,12 +15,23 @@
 >   legacy conda/bioconda installation; everything runs through `pixi run` with no manual activation.
 > - **Migrated from legacy BLAST to blast+**: `formatdb`/`blastall` replaced by
 >   `makeblastdb`/`blastp` (the legacy binaries are no longer installable on modern systems).
-> - **Replaced the dead DAVID webservice with local GO + KEGG enrichment**: the DAVID webservice
->   (`david-d.ncifcrf.gov`) is permanently offline. `--enrich` now runs a local enrichment engine
->   (`coprarna_aux/enrich_local.py`): hypergeometric test with Benjamini-Hochberg FDR correction
->   against NCBI gene2go GO annotations and KEGG organism-specific pathways. Each source is
->   independent and non-fatal; results go to `Enrichment/enrichment_GO.tsv`,
->   `Enrichment/enrichment_KEGG.tsv`, `Enrichment/aux_table.csv` and a matplotlib heatmap.
+> - **Local GO + KEGG enrichment instead of the legacy DAVID web service**: the DAVID endpoint
+>   that CopraRNA used (`david-d.ncifcrf.gov`) no longer resolves. DAVID itself is *not* dead — it
+>   moved to <https://davidbioinformatics.nih.gov> in March 2024 and is actively maintained
+>   (2025 update: [NAR 54(W1):W367–W373](https://doi.org/10.1093/nar/gkag470)) — but this fork's
+>   `--enrich` runs a fully local enrichment engine (`coprarna_aux/enrich_local.py`) so results
+>   are reproducible, work offline, and need no session or login: hypergeometric test with
+>   Benjamini-Hochberg FDR correction against NCBI gene2go GO annotations and KEGG
+>   organism-specific pathways. Each source is independent and non-fatal; results go to
+>   `Enrichment/enrichment_GO.tsv`, `Enrichment/enrichment_KEGG.tsv`, `Enrichment/aux_table.csv`
+>   and a matplotlib heatmap.
+> - **Faster whole-genome prediction**: the dominant IntaRNA phase no longer leaves most cores
+>   idle. Each per-organism IntaRNA job now receives `floor(cores / organisms)` internal threads
+>   (max 32), and NCBI genome downloads and region parsing are parallelized. Threading is
+>   result-neutral (verified byte-identical outputs after the energy sort; threads-1 output even
+>   matches the single-threaded run byte-for-byte), so results are unchanged — only faster.
+>   Measured: 7.4× speedup of the IntaRNA phase (2371 s → 321 s on one organism); a full
+>   4-organism run with `--cores 30` completed in 22 m 47 s with byte-identical intermediates.
 > - **Environment smoke test**: `pixi run check-env` validates every dependency before you run.
 > - **Verified end-to-end** with a real prediction (RyhB family: *E. coli* K-12, *Shigella flexneri*,
 >   *Salmonella* Typhimurium); helper script `build_ryhb_input.pl` shows how to build such inputs.

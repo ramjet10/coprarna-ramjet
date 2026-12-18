@@ -412,7 +412,8 @@ if ($enrich) { ## edit 2.0.5.1
     system "env LC_ALL=C sort -t';' -g -k36 $MainFinalCSV -o intarna_websrv_table.csv";
     system $PATH_COPRA . "coprarna_aux/add_GI_genename_annotation_intarna.pl";
     # local GO/KEGG enrichment of the single-organism IntaRNA targets
-    # (replaces the dead DAVID webservice chart report)
+    # (replaces the legacy DAVID webservice chart report; DAVID itself moved
+    #  to davidbioinformatics.nih.gov, the old endpoint no longer resolves)
     system $PATH_COPRA . "coprarna_aux/enrich_local.py intarna_websrv_table_ncbi.csv $enrich --aux --ooi $organismOfInterest --cache-dir $PATH_COPRA/data_cache --out aux_table.csv";
 }
 
