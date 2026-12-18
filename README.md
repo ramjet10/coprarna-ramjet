@@ -155,7 +155,12 @@ The following options are available:
     - 'cds' for entire transcript
 - `--ntup` : amount of nucleotides upstream of '--region' to parse for targeting (def:200)
 - `--ntdown` : amount of nucleotides downstream of '--region' to parse for targeting (def:100)
-- `--cores` : amount of cores to use for parallel computation (def:1)
+- `--cores` : amount of cores to use for parallel computation (def:1). Use your **physical core**
+  count (hyperthreads add little for this DP workload). The dominant whole-genome IntaRNA phase
+  splits these cores automatically: each of the per-organism parallel IntaRNA jobs receives
+  `floor(cores / organisms)` internal IntaRNA threads (max 32), so even a small number of organisms
+  can keep all cores busy. Note that IntaRNA threads multiply its memory use — fine for bacterial
+  genomes at this scale.
 - `--rcsize` : minimum amount (%) of putative target homologs that need to be available for a target cluster 
                to be considered in the CopraRNA1 part (see --cop1) of the prediction (def:0.5)
 - `--winsize`                 IntaRNA target (--tAccW) window size parameter (def:150)

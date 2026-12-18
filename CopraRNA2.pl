@@ -245,6 +245,8 @@ print "\nCopraRNA $COPRARNA_VERSION\n\n",
 " --ntup                    amount of nucleotides upstream of '--region' to parse for targeting (def:200)\n",
 " --ntdown                  amount of nucleotides downstream of '--region' to parse for targeting (def:100)\n",
 " --cores                   amount of cores to use for parallel computation (def:1)\n",
+"                           use physical cores; the IntaRNA phase splits them automatically into\n",
+"                           per-organism jobs x internal threads (threads multiply IntaRNA memory)\n",
 " --rcsize                  minimum amount (%) of putative target homologs that need to be available \n",
 "                           for a target cluster to be considered in the CopraRNA1 part (see --cop1) of the prediction (def:0.5)\n",  ## edit 2.0.5.1
 " --winsize                 IntaRNA target (--tAccW) window size parameter (def:150)\n",                                 ## edit 2.0.5.1

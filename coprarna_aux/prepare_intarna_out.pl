@@ -30,6 +30,19 @@ chomp $cores; ## edit 2.0.4
 my $verbose = `grep 'verbose:' CopraRNA_option_file.txt | sed 's/verbose://g'`; ## edit 2.0.5.1
 chomp $verbose;
 
+# speed upgrade: IntaRNA 2.x supports --threads (parallelises query-target
+# combinations, range 0-32; note each thread multiplies IntaRNA's memory use).
+# Split --cores across the parallel per-organism IntaRNA jobs:
+#   threads = clamp(floor(cores / organisms), 1, 32)
+# so e.g. 4 organisms on 30 cores run 4 jobs x 7 threads instead of 4 jobs x 1.
+my $intarna_threads = 1;
+if ($cores =~ /^\d+$/ && $cores > 0 && $orgcnt > 0) {
+    $intarna_threads = int($cores / $orgcnt);
+    $intarna_threads = 1  if ($intarna_threads < 1);
+    $intarna_threads = 32 if ($intarna_threads > 32);
+}
+print("IntaRNA allocation: $orgcnt organism(s) x $intarna_threads thread(s) = " . ($orgcnt * $intarna_threads) . " core(s) of $cores requested\n") if ($verbose);
+
 # check if CopraRNA1 prediction should be made
 my $cop1 = `grep 'CopraRNA1:' CopraRNA_option_file.txt | sed 's/CopraRNA1://g'`; ## edit 2.0.5.1
 chomp $cop1;
@@ -41,6 +54,10 @@ chomp $winsize;
 # get maximum base pair distance 
 my $maxbpdist = `grep 'max bp dist:' CopraRNA_option_file.txt | sed 's/max bp dist://g'`; ## edit 2.0.5.1
 chomp $maxbpdist;
+
+# speed upgrade: collect region-extraction jobs first; each writes a distinct
+# output file, so they are safe to run in parallel
+my @region_jobs = ();
 
 for(my $i=4;$i<=scalar(@ARGV) - 1;$i++) {
 
@@ -57,10 +74,18 @@ for(my $i=4;$i<=scalar(@ARGV) - 1;$i++) {
     foreach (@splitarg) {
         my $tempOutfile = $outfile; ## edit 1.2.2
         $tempOutfile = $tempOutfile . $splitargcount; ## edit 1.2.2
-        system $PATH_COPRA_SUBSCRIPTS . "parse_region_from_genome.pl $_ $upfromstartpos $down $mrnapart > $tempOutfile"; ## edit 1.2.2
+        push @region_jobs, $PATH_COPRA_SUBSCRIPTS . "parse_region_from_genome.pl $_ $upfromstartpos $down $mrnapart > $tempOutfile"; ## speed upgrade
         $splitargcount++;   
     }
 }
+
+my $region_pm = new Parallel::ForkManager($cores);
+foreach my $region_job (@region_jobs) {
+    $region_pm->start and next;
+    system $region_job;
+    $region_pm->finish;
+}
+$region_pm->wait_all_children;
 
 my @files = ();
 @files = <*>;
@@ -134,8 +159,8 @@ foreach (@files) {
         @ncrnaarray = ();
         my $intarnaout = $_ . ".intarna.csv"; ## edit 2.0.5.1 // added .csv
             $pm->start and next;            
-            system("IntaRNA --tAccW $winsize --tAccL $maxbpdist --outNumber 2 --target $_ --query $ncrnafilename --outCsvCols 'id1,id2,seq1,seq2,subseq1,subseq2,subseqDP,subseqDB,start1,end1,start2,end2,hybridDP,hybridDB,E,ED1,ED2,Pu1,Pu2,E_init,E_loops,E_dangleL,E_dangleR,E_endL,E_endR,seedStart1,seedEnd1,seedStart2,seedEnd2,seedE,seedED1,seedED2,seedPu1,seedPu2,E_norm' --outMode=C --out $intarnaout") unless (-e $intarnaout); ## edit 2.0.4 added -s 1 for consensus prediction // ## edit 2.0.5 changed to IntaRNA2 // ## edit 2.0.5.1 changed to IntaRNA 2.0 csv output
-            print("IntaRNA --tAccW $winsize --tAccL $maxbpdist --outNumber 2 --target $_ --query $ncrnafilename --outCsvCols 'id1,id2,seq1,seq2,subseq1,subseq2,subseqDP,subseqDB,start1,end1,start2,end2,hybridDP,hybridDB,E,ED1,ED2,Pu1,Pu2,E_init,E_loops,E_dangleL,E_dangleR,E_endL,E_endR,seedStart1,seedEnd1,seedStart2,seedEnd2,seedE,seedED1,seedED2,seedPu1,seedPu2,E_norm' --outMode=C --out $intarnaout\n") if ($verbose);
+            system("IntaRNA --tAccW $winsize --tAccL $maxbpdist --outNumber 2 --threads $intarna_threads --target $_ --query $ncrnafilename --outCsvCols 'id1,id2,seq1,seq2,subseq1,subseq2,subseqDP,subseqDB,start1,end1,start2,end2,hybridDP,hybridDB,E,ED1,ED2,Pu1,Pu2,E_init,E_loops,E_dangleL,E_dangleR,E_endL,E_endR,seedStart1,seedEnd1,seedStart2,seedEnd2,seedE,seedED1,seedED2,seedPu1,seedPu2,E_norm' --outMode=C --out $intarnaout") unless (-e $intarnaout); ## edit 2.0.4 added -s 1 for consensus prediction // ## edit 2.0.5 changed to IntaRNA2 // ## edit 2.0.5.1 changed to IntaRNA 2.0 csv output // speed upgrade: --threads
+            print("IntaRNA --tAccW $winsize --tAccL $maxbpdist --outNumber 2 --threads $intarna_threads --target $_ --query $ncrnafilename --outCsvCols 'id1,id2,seq1,seq2,subseq1,subseq2,subseqDP,subseqDB,start1,end1,start2,end2,hybridDP,hybridDB,E,ED1,ED2,Pu1,Pu2,E_init,E_loops,E_dangleL,E_dangleR,E_endL,E_endR,seedStart1,seedEnd1,seedStart2,seedEnd2,seedE,seedED1,seedED2,seedPu1,seedPu2,E_norm' --outMode=C --out $intarnaout\n") if ($verbose);
             $pm->finish;
      }                                                                                   
 }

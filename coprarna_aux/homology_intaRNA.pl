@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 use Cwd 'abs_path'; ## edit 2.0.5.1
+use Parallel::ForkManager; # speed upgrade: parallel RefSeq downloads
 
 # get absolute path
 my $ABS_PATH = abs_path($0); ## edit 2.0.5.1
@@ -114,18 +115,39 @@ $orgcount = (scalar(@ARGV) - 4);
 my $RefSeqIDs = `grep ">" input_sRNA.fa | tr '\n' ' ' | sed 's/>//g'`; ## edit 2.0.5.1
 my @split_RefIds = split(/\s+/, $RefSeqIDs);
 
+# speed upgrade: collect all accessions first (in order), then download them
+# in parallel with a small fork pool. NCBI asks for <= 3 requests/s without an
+# API key; the gbwithparts fetches are large and slow anyway, so 4 workers stay
+# well inside the guideline. $GenBankFiles is assembled in accession order so
+# the output stays deterministic. The retry/consistency loop below still handles
+# failed downloads.
+my @all_accessions = ();
+my @org_accessions = (); # accessions grouped per organism, order preserved
+
 foreach(@split_RefIds) {
     my $currRefSeqID = $_;
 
     my $presplitreplicons = $refseqaffiliations{$currRefSeqID};
     my @replikons = split(/\s/, $presplitreplicons); # added this
-    
-    foreach(@replikons) {
-        my $refseqoutputfile = $_ . ".gb"; # added .gb
-        $GenBankFiles = $GenBankFiles . $refseqoutputfile . ",";
-        my $accessionnumber = $_;
-        print $PATH_COPRA_SUBSCRIPTS  . "get_refseq_from_refid.pl -acc $accessionnumber -g $accessionnumber.gb \n" if ($verbose); ## edit 1.2.1 ## edit 2.0.2
-        system $PATH_COPRA_SUBSCRIPTS . "get_refseq_from_refid.pl -acc $accessionnumber -g $accessionnumber.gb"; ## edit 1.2.1 ## edit 2.0.2
+    push @org_accessions, \@replikons;
+    push @all_accessions, @replikons;
+}
+
+my $dl_pm = new Parallel::ForkManager(4);
+foreach my $accessionnumber (@all_accessions) {
+    print $PATH_COPRA_SUBSCRIPTS  . "get_refseq_from_refid.pl -acc $accessionnumber -g $accessionnumber.gb \n" if ($verbose); ## edit 1.2.1 ## edit 2.0.2
+    $dl_pm->start and next;
+    system $PATH_COPRA_SUBSCRIPTS . "get_refseq_from_refid.pl -acc $accessionnumber -g $accessionnumber.gb"; ## edit 1.2.1 ## edit 2.0.2
+    $dl_pm->finish;
+}
+$dl_pm->wait_all_children;
+
+# assemble $GenBankFiles in accession order (comma-separated replicons per
+# organism, organisms separated by spaces) - byte-identical to the old serial
+# build, including the degenerate zero-replicon case
+foreach my $replikons (@org_accessions) {
+    foreach my $acc (@$replikons) {
+        $GenBankFiles = $GenBankFiles . $acc . ".gb" . ",";
     }
     chop $GenBankFiles;
     $GenBankFiles = $GenBankFiles . " ";
