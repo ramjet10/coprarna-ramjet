@@ -91,20 +91,36 @@ This csv table contains the data for the Freiburg RNA tools webserver frontend.
 CopraRNA_result.map_evo_align: (only if -websrv was set)
 The file is used to post process the predictions for the webserver frontend.
 
-enrichment_GO.tsv/enrichment_KEGG.tsv: (only if -enrich was specified and GO/KEGG annotations were available // in Enrichment)
-These files contain the local GO (NCBI gene2go) and KEGG pathway functional
-enrichment for the amount of candidates specified in the -enrich parameter.
-Each file is a tab-separated table with one row per significantly enriched
-term (hypergeometric test with Benjamini-Hochberg FDR correction).
+enrichment_GO.tsv/enrichment_KEGG.tsv/enrichment_DAVID.tsv: (only for the enrichment sources selected with -enrich-go/-enrich-kegg/-enrich-david that returned terms // in Enrichment)
+These files contain the functional enrichment (GO from NCBI gene2go, KEGG
+pathways, and/or the DAVID web service) for the amount of candidates
+specified in the -enrich parameter. Each file is a tab-separated table
+with one row per significantly enriched term (hypergeometric test with
+Benjamini-Hochberg FDR correction; DAVID provides its own adjusted
+p-values). The DAVID table is converted from termClusterReport.txt.
 
-enrichment_unavailable.txt: (only if -enrich was specified but no enrichment was found // in Enrichment)
-Fallback message: the organism of interest has no GO/KEGG annotations
-available, or none of the predicted targets was significantly enriched.
+termClusterReport.txt: (only if -enrich-david was set and DAVID returned terms // in Enrichment)
+The DAVID term cluster report in the original CopraRNA format: clusters of
+enriched terms with enrichment scores and the contributing gene lists.
 
-aux_table.csv: (in Enrichment)
+enrichment_unavailable.txt: (only if -enrich was specified but no selected source returned enrichment // in Enrichment)
+Fallback message: none of the selected enrichment sources returned
+significantly enriched terms for the organism of interest.
+
+aux_table.csv: (only if a local GO/KEGG source was selected // in Enrichment)
 This is the auxilliary enrichment file for the organism of interest: one row
 per single-organism IntaRNA target that falls into an enriched GO/KEGG term,
 with the term names in the functional_terms column.
+
+aux_table_david.csv: (only if -enrich-david was set and DAVID returned terms // in Enrichment)
+The DAVID variant of the auxilliary enrichment file (original CopraRNA
+format): one row per single-organism IntaRNA target that falls into a
+DAVID-enriched term, with the term names in the functional_terms column.
+
+org_of_interest_aux_enrichment.txt: (only if -enrich-david was set // in Enrichment)
+Raw DAVID aux enrichment output: per enriched DAVID term, the single
+organism targets not covered by the consensus enrichment, annotated as
+EntrezGeneID(locus_tag|gene_name|target_start|target_end).
 
 enriched_heatmap_big.*: (in Enrichment)
 pdf and png files for the functional enrichment heatmap (most significant

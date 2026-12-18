@@ -47,6 +47,15 @@ chomp $websrv;
 my $enrich = `grep 'enrich:' CopraRNA_option_file.txt | sed 's/enrich://g'`; ## edit 2.0.5.1
 chomp $enrich;
 
+# check for enrichment sources and DAVID email (fork: GO/KEGG/DAVID selectable
+# in any combination; resolved once in CopraRNA2.pl and written to the options
+# file so main mode and aux mode always run the same combination)
+my $enrich_sources = `grep 'enrich_sources:' CopraRNA_option_file.txt | sed 's/enrich_sources://g'`;
+chomp $enrich_sources;
+$enrich_sources = "go,kegg" unless ($enrich_sources); # fork: option files from older versions
+my $david_email = `grep 'david_email:' CopraRNA_option_file.txt | sed 's/david_email://g'`;
+chomp $david_email;
+
 # get window size option
 my $winsize = `grep 'win size:' CopraRNA_option_file.txt | sed 's/win size://g'`; ## edit 2.0.5.1
 chomp $winsize;
@@ -528,14 +537,60 @@ system $PATH_COPRA_SUBSCRIPTS . "print_archive_README.pl > README.txt";
 
 if ($enrich) { ## edit 2.0.5.1 // ## edit 2.0.6 changes in file names
 
-    ##### local GO/KEGG enrichment (replaces the legacy DAVID webservice)
-    system $PATH_COPRA_SUBSCRIPTS . "enrich_local.py CopraRNA_result_all.csv $enrich --cache-dir $PATH_COPRA_SUBSCRIPTS/../data_cache";
+    # fork: run the selected enrichment sources in any combination
+    my @enrich_src = split(/,/, $enrich_sources);
+    my $want_go    = grep { $_ eq "go" }    @enrich_src;
+    my $want_kegg  = grep { $_ eq "kegg" }  @enrich_src;
+    my $want_david = grep { $_ eq "david" } @enrich_src;
 
-    # enrichment is available when at least one source (GO or KEGG) returned
-    # at least one significant term (the TSVs always exist, header-only when
-    # a source is unavailable or found nothing significant)
+    ##### local GO/KEGG enrichment
+    if ($want_go or $want_kegg) {
+        my $enrich_cmd = $PATH_COPRA_SUBSCRIPTS . "enrich_local.py CopraRNA_result_all.csv $enrich --cache-dir $PATH_COPRA_SUBSCRIPTS/../data_cache";
+        $enrich_cmd .= " --no-go"   unless ($want_go);
+        $enrich_cmd .= " --no-kegg" unless ($want_kegg);
+        system $enrich_cmd;
+    }
+
+    ##### DAVID webservice enrichment (original CopraRNA 2.0.6 chain)
+    if ($want_david) {
+        if ($david_email) {
+            ## this has all been changed to python in version 2.0.3.1 because the DAVID-WS perl client was flawed
+            system $PATH_COPRA_SUBSCRIPTS . "DAVIDWebService_CopraRNA.py CopraRNA_result_all.csv $enrich $david_email > DAVID_enrichment_temp.txt"; ## edit 2.0.5.1 // added $enrich as input
+            system "grep -P 'termName\\s=|categoryName\\s=|score\\s=|listHits\\s=|percent\\s=|ease\\s=|geneIds\\s=|listTotals\\s=|popHits\\s=|popTotals\\s=|foldEnrichment\\s=|bonferroni\\s=|benjamini\\s=|afdr\\s=' DAVID_enrichment_temp.txt | sed 's/^[ ]*//g' | sed 's/ = /=/g' | sed 's/, /,/g' > DAVID_enrichment_grepped_temp.txt"; ## edit 2.0.6 // only removing obsolete spaces and keeping others
+            system $PATH_COPRA_SUBSCRIPTS . "make_enrichment_table_from_py_output.pl DAVID_enrichment_grepped_temp.txt > termClusterReport.txt"; ## edit 2.0.3.1
+        } else {
+            # defensive: CopraRNA2.pl strips david from the sources when no
+            # email is given, but homology_intaRNA.pl can also be run directly
+            print "Warning: DAVID enrichment was selected but no --david-email was given; skipping DAVID.\n";
+        }
+    }
+
+    # enrichment is available when at least one selected source returned at
+    # least one significant term (the local TSVs always exist, header-only
+    # when a source is unavailable or found nothing significant)
     my $enrichment_ok = 0;
-    foreach my $tsv ("enrichment_GO.tsv", "enrichment_KEGG.tsv") {
+
+    if ($want_david and $david_email) {
+        my $david_ok = 0;
+        if (open(MYDATA, "termClusterReport.txt")) {
+            my @enrichment_lines = <MYDATA>;
+            close MYDATA;
+            $david_ok = 1 if (scalar(@enrichment_lines) && $enrichment_lines[0] !~ /^\s*$/);
+        }
+        if ($david_ok) {
+            # fork: DAVID terms also feed the shared heatmap
+            system $PATH_COPRA_SUBSCRIPTS . "make_david_enrichment_tsv.pl termClusterReport.txt > enrichment_DAVID.tsv";
+            $enrichment_ok = 1;
+        } else {
+            # original fallback: explain in the report why it stayed empty
+            system "echo -e 'If you are reading this, then your prediction did not return an enrichment, your organism of interest is not in the DAVID database\nor the DAVID webservice is/was termporarily down. You can either rerun your CopraRNA\nprediction or create your enrichment manually at the DAVID homepage.' > termClusterReport.txt";
+        }
+    }
+
+    my @local_tsvs;
+    push @local_tsvs, "enrichment_GO.tsv"   if ($want_go);
+    push @local_tsvs, "enrichment_KEGG.tsv" if ($want_kegg);
+    foreach my $tsv (@local_tsvs) {
         if (open(MYDATA, $tsv)) {
             my @enrichment_lines = <MYDATA>;
             close MYDATA;
@@ -544,14 +599,17 @@ if ($enrich) { ## edit 2.0.5.1 // ## edit 2.0.6 changes in file names
     }
 
     unless($enrichment_ok) {
-        system "echo 'No functional enrichment could be computed for this prediction: either the organism of interest has no GO/KEGG annotations available, or none of the predicted targets was significantly enriched. GO annotations: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2go.gz // KEGG organisms: https://rest.kegg.jp/list/organism' > enrichment_unavailable.txt";
+        my $src_list = join(", ", map { uc } @enrich_src);
+        system "echo 'No functional enrichment could be computed for this prediction: none of the selected source(s) ($src_list) returned significant enrichment, or annotations are not available for the organism of interest. GO annotations: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2go.gz // KEGG organisms: https://rest.kegg.jp/list/organism // DAVID: https://davidbioinformatics.nih.gov/' > enrichment_unavailable.txt";
     }
 
-    ##### end local enrichment
+    ##### end enrichment
 
     if ($enrichment_ok) { ## only visualize when at least one source returned terms
 
     ## enrichment visualization ## edit 2.0.6 // python heatmap replaces the old R + phantomjs chain
+    # (the heatmap skips source tables that do not exist, so any source
+    #  combination works with the same call)
     system $PATH_COPRA_SUBSCRIPTS . "enrichment_heatmap.py CopraRNA_result_all.csv";
     ## end add enrichment vis
     } else {

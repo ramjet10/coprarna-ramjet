@@ -28,6 +28,7 @@ r-seqinr = "*"
 r-robustrankaggreg = "*"
 r-pheatmap = "*"
 python = "*"
+suds = "*"                # SOAP client for DAVID enrichment (davidbioinformatics.nih.gov)
 numpy = "*"               # enrichment matrix in enrichment_heatmap.py
 matplotlib-base = "*"     # functional enrichment heatmap (enrichment_heatmap.py)
 imagemagick = "*"         # convert: postscript -> png for regions plots

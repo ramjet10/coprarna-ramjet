@@ -365,6 +365,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-segmented-1.3_4-r36hc72bb7e_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-viridislite-0.4.0-r36hc72bb7e_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/suds-1.1.2-pyhd8ed1ab_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.28-h4ee821c_9.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
 packages:
@@ -4954,6 +4955,16 @@ packages:
   run_exports: {}
   size: 18455
   timestamp: 1753199211006
+- conda: https://conda.anaconda.org/conda-forge/noarch/suds-1.1.2-pyhd8ed1ab_1.tar.bz2
+  sha256: 6101c91bf7c1c61631802f75916832c3eb2a678645f5f58049364a88818f2a21
+  md5: 40afbd405da1a84722aa3d26a5e295fc
+  depends:
+  - python >=3.6
+  license: LGPL-3.0-only
+  license_family: LGPL
+  run_exports: {}
+  size: 87357
+  timestamp: 1660633953987
 - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.28-h4ee821c_9.conda
   sha256: c47299fe37aebb0fcf674b3be588e67e4afb86225be4b0d452c7eb75c086b851
   md5: 13dc3adbc692664cd3beabd216434749

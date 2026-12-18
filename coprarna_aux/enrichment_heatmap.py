@@ -5,10 +5,12 @@ enrichment_heatmap.py -- heatmap of the local GO/KEGG enrichment produced by
 enrich_local.py. Replaces the old R + phantomjs rasterization chain
 (extract_functional_enriched.R / make_heatmap_json.pl / rasterize.js).
 
-Reads enrichment_GO.tsv and enrichment_KEGG.tsv from the current directory,
-plots the most significant terms (rows) against the predicted target genes
-that fall into at least one of them (columns) and writes
-enriched_heatmap_big.png and enriched_heatmap_big.pdf.
+Reads enrichment_GO.tsv, enrichment_KEGG.tsv and enrichment_DAVID.tsv (the
+last one only present when DAVID enrichment was selected; written by
+make_david_enrichment_tsv.pl) from the current directory, plots the most
+significant terms (rows) against the predicted target genes that fall into
+at least one of them (columns) and writes enriched_heatmap_big.png and
+enriched_heatmap_big.pdf.
 
 Usage:
     enrichment_heatmap.py [CopraRNA_result_all.csv] [--max-terms 30]
@@ -62,6 +64,9 @@ def main(argv=None):
                          "columns with locus tags)")
     ap.add_argument("--go", default="enrichment_GO.tsv")
     ap.add_argument("--kegg", default="enrichment_KEGG.tsv")
+    ap.add_argument("--david", default="enrichment_DAVID.tsv",
+                    help="DAVID term table (make_david_enrichment_tsv.pl; "
+                         "only present when DAVID enrichment was selected)")
     ap.add_argument("--out", default="enriched_heatmap_big",
                     help="output file prefix (default: enriched_heatmap_big)")
     ap.add_argument("--max-terms", type=int, default=30,
@@ -69,7 +74,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     terms = []
-    for path, source in ((args.go, "GO"), (args.kegg, "KEGG")):
+    for path, source in ((args.go, "GO"), (args.kegg, "KEGG"),
+                         (args.david, "DAVID")):
         for row in read_tsv(path):
             row["_source"] = source
             terms.append(row)
@@ -126,11 +132,14 @@ def main(argv=None):
     ax.grid(which="minor", color="white", linewidth=0.6)
     ax.tick_params(which="minor", length=0)
 
-    n_go = sum(1 for r in terms if r["_source"] == "GO")
-    n_kegg = len(terms) - n_go
-    ax.set_title("CopraRNA functional enrichment "
-                 "(%d GO + %d KEGG terms, top %d terms shown)"
-                 % (n_go, n_kegg, len(terms)), fontsize=10)
+    source_counts = {}
+    for r in terms:
+        source_counts[r["_source"]] = source_counts.get(r["_source"], 0) + 1
+    title_parts = ", ".join("%d %s" % (source_counts[s], s)
+                            for s in ("GO", "KEGG", "DAVID")
+                            if source_counts.get(s))
+    ax.set_title("CopraRNA functional enrichment (%s terms, top %d terms shown)"
+                 % (title_parts, len(terms)), fontsize=10)
     fig.tight_layout()
     fig.savefig(args.out + ".png", dpi=200)
     fig.savefig(args.out + ".pdf")

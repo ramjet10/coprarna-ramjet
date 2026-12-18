@@ -184,6 +184,10 @@ my $topcount = 200; # amount of top predictions // ## edit 2.0.5.1
 my $root = 1; # root function to apply to the weights // ## edit 2.0.5.1
 my $enrich = 0; ## edit 2.0.5.1 // functional enrichment needs to be specifically turned on 
                 ##              // this option also allows to specify how many top predictions to use for the enrichment
+my $enrich_go = 0;    ## fork: enrichment source selection (any combination of go/kegg/david)
+my $enrich_kegg = 0;
+my $enrich_david = 0;
+my $david_email = ""; ## fork: registered email for DAVID-WS authentication
 
 # get absolute path
 my $ABS_PATH = abs_path($0); ## edit 2.0.5.1
@@ -209,6 +213,10 @@ GetOptions ( ## edit 2.0.4
     'nooi'		=> \$nooi, # switch to set prediction mode to balanced mode
     'topcount:i'	=> \$topcount, # amount of top predictions to return ## edit 2.0.5.1
     'enrich:i'		=> \$enrich, # functional enrichment needs to be specifically turned on // also how many top preds to use for enrichment 
+    'enrich-go'		=> \$enrich_go,   # fork: run the local GO enrichment source
+    'enrich-kegg'	=> \$enrich_kegg,  # fork: run the local KEGG enrichment source
+    'enrich-david'	=> \$enrich_david, # fork: run the DAVID-WS enrichment source (needs --david-email)
+    'david-email:s'	=> \$david_email, # fork: registered email for DAVID-WS authentication
     'root:i'		=> \$root, # root function to apply to the weights ## edit 2.0.5.1
     'cons:i'		=> \$cons, # consensus mode / 0=off, 1=ooi_cons, 2=overall_cons ## edit 2.0.6
     'ooifilt:f'		=> \$ooi_filt, # for copraRNA2_ooi_post_filtering.R
@@ -259,7 +267,15 @@ print "\nCopraRNA $COPRARNA_VERSION\n\n",
 " --verbose                 switch to print verbose output to terminal during computation (def:off)\n",  ## edit 2.0.5.1
 " --websrv                  switch to provide webserver output files (def:off)\n",  ## edit 2.0.5.1
 " --noclean                 switch to prevent removal of temporary files (def:off)\n",  ## edit 2.0.5.1
-" --enrich                  if entered then local GO/KEGG functional enrichment is calculated for the given amount of top predictions (def:off)\n",  ## fork: local GO/KEGG enrichment replaces DAVID-WS
+" --enrich                  if entered then functional enrichment is calculated for the given amount of top predictions (def:off)\n",
+"                           sources: any combination of --enrich-go / --enrich-kegg / --enrich-david\n",  ## fork
+"                           (def: 'david' if --david-email is set, else 'go,kegg')\n",
+" --enrich-go               include the local GO (NCBI gene2go) enrichment source\n",  ## fork
+" --enrich-kegg             include the local KEGG pathway enrichment source\n",       ## fork
+" --enrich-david            include the DAVID web service enrichment source (requires --david-email)\n",  ## fork
+" --david-email             registered email address for DAVID-WS authentication; DAVID moved to\n",      ## fork
+"                           davidbioinformatics.nih.gov and its web service requires a registered\n",
+"                           email (register at davidbioinformatics.nih.gov/webservice/register.htm)\n",
 " --nooi                    if set then the CopraRNA2 prediction mode is set not to focus on the organism of interest (def:off)\n",  ## edit 2.0.6
 " --ooifilt                 post processing filter for organism of interest p-value 0=off (def:0)\n",
 " --root                    specifies root function to apply to the weights (def:1)\n",
@@ -348,6 +364,34 @@ my $duplicate_fasta_header = `grep ">" $sRNAs_fasta | sort | uniq -d`;
 chomp $duplicate_fasta_header;
 die("\nError: Duplicate organisms ($duplicate_fasta_header) are present in $sRNAs_fasta.\n\n") if($duplicate_fasta_header);
 
+# fork: resolve the enrichment sources once here (so main mode via
+# homology_intaRNA.pl and the aux mode below always run the same combination)
+my $enrich_sources = "";
+if ($enrich) {
+    my @enrich_src;
+    push @enrich_src, "go" if $enrich_go;
+    push @enrich_src, "kegg" if $enrich_kegg;
+    push @enrich_src, "david" if $enrich_david;
+    if (@enrich_src) {
+        $enrich_sources = join(",", @enrich_src);
+    } elsif ($david_email) {
+        $enrich_sources = "david";   # original CopraRNA behaviour
+    } else {
+        $enrich_sources = "go,kegg"; # fork default: local sources
+    }
+    if ($enrich_sources =~ /david/ and not $david_email) {
+        print "Warning: --enrich-david requires --david-email EMAIL (DAVID-WS authentication).\n";
+        print "         DAVID enrichment is skipped; the other selected sources continue.\n\n";
+        $enrich_sources = join(",", grep { $_ ne "david" } split(/,/, $enrich_sources));
+    }
+    if (not $enrich_sources) {
+        print "No enrichment sources selected; skipping functional enrichment.\n\n";
+        $enrich = 0;
+    }
+} elsif ($enrich_go or $enrich_kegg or $enrich_david or $david_email) {
+    print "Warning: enrichment source options have no effect without --enrich N.\n\n";
+}
+
 # write input options to file ## edit 2.0.4
 open WRITETOOPTIONS, ">", "CopraRNA_option_file.txt";
     print WRITETOOPTIONS "sRNA FASTA:" . $sRNAs_fasta . "\n";
@@ -365,6 +409,8 @@ open WRITETOOPTIONS, ">", "CopraRNA_option_file.txt";
     print WRITETOOPTIONS "top count:" . $topcount . "\n";
     print WRITETOOPTIONS "root:" . $root . "\n";
     print WRITETOOPTIONS "enrich:" . $enrich . "\n";
+    print WRITETOOPTIONS "enrich_sources:" . $enrich_sources . "\n"; ## fork
+    print WRITETOOPTIONS "david_email:" . $david_email . "\n";       ## fork
     print WRITETOOPTIONS "noclean:" . $noclean . "\n";
     print WRITETOOPTIONS "cons:" . $cons . "\n"; ## edit 2.0.6
     print WRITETOOPTIONS "ooifilt:" . $ooi_filt . "\n"; ## 
@@ -411,10 +457,53 @@ if ($enrich) { ## edit 2.0.5.1
     print "Performing auxiliary enrichment\n" if ($verbose);
     system "env LC_ALL=C sort -t';' -g -k36 $MainFinalCSV -o intarna_websrv_table.csv";
     system $PATH_COPRA . "coprarna_aux/add_GI_genename_annotation_intarna.pl";
+
+    # fork: run the aux enrichment for the same source combination as main mode
+    my @aux_src = split(/,/, $enrich_sources);
+    my $aux_go    = grep { $_ eq "go" }    @aux_src;
+    my $aux_kegg  = grep { $_ eq "kegg" }  @aux_src;
+    my $aux_david = grep { $_ eq "david" } @aux_src;
+
     # local GO/KEGG enrichment of the single-organism IntaRNA targets
-    # (replaces the legacy DAVID webservice chart report; DAVID itself moved
-    #  to davidbioinformatics.nih.gov, the old endpoint no longer resolves)
-    system $PATH_COPRA . "coprarna_aux/enrich_local.py intarna_websrv_table_ncbi.csv $enrich --aux --ooi $organismOfInterest --cache-dir $PATH_COPRA/data_cache --out aux_table.csv";
+    if ($aux_go or $aux_kegg) {
+        my $aux_cmd = $PATH_COPRA . "coprarna_aux/enrich_local.py intarna_websrv_table_ncbi.csv $enrich --aux --ooi $organismOfInterest --cache-dir $PATH_COPRA/data_cache --out aux_table.csv";
+        $aux_cmd .= " --no-go"   unless ($aux_go);
+        $aux_cmd .= " --no-kegg" unless ($aux_kegg);
+        system $aux_cmd;
+    }
+
+    # DAVID aux enrichment (original CopraRNA 2.0.6 chain): chart report for
+    # the single-organism IntaRNA targets, then the table of single specific
+    # targets. Written to aux_table_david.csv so it cannot clobber the local
+    # aux_table.csv.
+    if ($aux_david) {
+        # fork: only query DAVID again when the main-mode enrichment actually
+        # returned terms (avoids repeated auth failures / service hammering)
+        my $main_david_ok = 0;
+        if (open(MYDATA, "termClusterReport.txt")) {
+            local $/;
+            $main_david_ok = 1 if (<MYDATA> =~ /Annotation Cluster/);
+            close MYDATA;
+        }
+        if ($main_david_ok) {
+            system $PATH_COPRA . "coprarna_aux/DAVIDWebService_IntaRNA_chartReport.py intarna_websrv_table_ncbi.csv $enrich $david_email > IntaRNA_chartReport.txt"; ## edit 2.0.6 // aux enrichment for same amount as regular enrichment
+            system "grep -P 'geneIds\\s=|termName\\s=' IntaRNA_chartReport.txt | sed 's/^[ ]*//g' | sed 's/ = /=/g' | sed 's/, /,/g' | sed 's/\"//g' > IntaRNA_chartReport_grepped.txt"; ## edit 2.0.6 // no longer removing all spaces
+            system $PATH_COPRA . "coprarna_aux/find_single_specific_targets_in_termCluster.pl > org_of_interest_aux_enrichment.txt";
+            ## edit 2.0.6 new aux table
+            system "echo 'locus_tag,start_tar,stop_tar,start_query,stop_query,energy,p-value,gene_name,gene_id,annotation,functional_terms' > aux_table_david.csv";
+            system "awk -F';' '{ print \$1\",\"\$9\",\"\$10\",\"\$11\",\"\$12\",\"\$15\",\"\$36\",\"\$37\",\"\$38\",\"\$39 }' intarna_websrv_table_ncbi.csv > intarna_websrv_table_ncbi_awk.csv";
+            my $aux_gids = `grep -oP ';\\d+\\(' org_of_interest_aux_enrichment.txt | sed 's/[;(]//g' | sort -u | tr '\n' ';'`;
+            chop $aux_gids; # remove trailing ';'
+            my @split_aux_gids = split(/;/, $aux_gids);
+            foreach(@split_aux_gids) {
+                system "grep -P ',$_,' intarna_websrv_table_ncbi_awk.csv | tr '\n' ',' >> aux_table_david.csv";
+                system "grep -P '$_' org_of_interest_aux_enrichment.txt | awk -F';' '{ print \$1 }' | tr '\n' ';' | sed 's/,/ /' | sed 's/.\$//' >> aux_table_david.csv";
+                system "echo >> aux_table_david.csv";
+            }
+        } else {
+            print "Skipping DAVID aux enrichment (main-mode termClusterReport.txt has no enrichment clusters).\n" if ($verbose);
+        }
+    }
 }
 
 # output warnings
@@ -450,7 +539,9 @@ unless ($noclean) {
 
     print "Cleaning run directory\n" if ($verbose);
 
-    system "rm -f IntaRNA* intarna*" if ($enrich);
+    # fork: DAVID_enrichment_* are the main-mode DAVID intermediates (plain
+    # *DAVID* would also match enrichment_DAVID.tsv before it is archived)
+    system "rm -f IntaRNA* intarna* DAVID_enrichment_*" if ($enrich);
     system "rm *IntaRNA1_ui* *top_targets*" if ($websrv);
     system "rm *.gb";
     system "rm *pvsample*" if ($cop1);
@@ -499,12 +590,16 @@ unless ($noclean) {
 
     if ($enrich) { 
         system "mkdir Enrichment";
-        # enrichment files only exist if GO/KEGG returned enrichment terms
+        # enrichment files only exist if the respective source returned terms
         system "mv enrichment_GO.tsv Enrichment" if (-e "enrichment_GO.tsv");
         system "mv enrichment_KEGG.tsv Enrichment" if (-e "enrichment_KEGG.tsv");
+        system "mv enrichment_DAVID.tsv Enrichment" if (-e "enrichment_DAVID.tsv"); ## fork
+        system "mv termClusterReport.txt Enrichment" if (-e "termClusterReport.txt"); ## fork: only with DAVID selected
         system "mv enriched_heatmap_big* Enrichment" if (glob("enriched_heatmap_big*"));
         system "mv enrichment_unavailable.txt Enrichment" if (-e "enrichment_unavailable.txt");
-        system "mv aux_table.csv Enrichment";
+        system "mv aux_table.csv Enrichment" if (-e "aux_table.csv"); ## fork: only with a local source selected
+        system "mv aux_table_david.csv Enrichment" if (-e "aux_table_david.csv"); ## fork
+        system "mv org_of_interest_aux_enrichment.txt Enrichment" if (-e "org_of_interest_aux_enrichment.txt"); ## fork: kept (the original chain deleted it)
     }
 
     # all predictions types archive

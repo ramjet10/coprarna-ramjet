@@ -15,16 +15,21 @@
 >   legacy conda/bioconda installation; everything runs through `pixi run` with no manual activation.
 > - **Migrated from legacy BLAST to blast+**: `formatdb`/`blastall` replaced by
 >   `makeblastdb`/`blastp` (the legacy binaries are no longer installable on modern systems).
-> - **Local GO + KEGG enrichment instead of the legacy DAVID web service**: the DAVID endpoint
->   that CopraRNA used (`david-d.ncifcrf.gov`) no longer resolves. DAVID itself is *not* dead — it
->   moved to <https://davidbioinformatics.nih.gov> in March 2024 and is actively maintained
->   (2025 update: [NAR 54(W1):W367–W373](https://doi.org/10.1093/nar/gkag470)) — but this fork's
->   `--enrich` runs a fully local enrichment engine (`coprarna_aux/enrich_local.py`) so results
->   are reproducible, work offline, and need no session or login: hypergeometric test with
->   Benjamini-Hochberg FDR correction against NCBI gene2go GO annotations and KEGG
->   organism-specific pathways. Each source is independent and non-fatal; results go to
->   `Enrichment/enrichment_GO.tsv`, `Enrichment/enrichment_KEGG.tsv`, `Enrichment/aux_table.csv`
->   and a matplotlib heatmap.
+> - **Functional enrichment: local GO + KEGG engine, plus the original DAVID web service**: the
+>   fork's `--enrich` runs a fully local enrichment engine (`coprarna_aux/enrich_local.py`):
+>   hypergeometric test with Benjamini-Hochberg FDR correction against NCBI gene2go GO
+>   annotations and KEGG organism-specific pathways — reproducible, offline, no session or
+>   login. The original **DAVID** enrichment is restored as a third, selectable source: the
+>   endpoint CopraRNA used (`david-d.ncifcrf.gov`) is dead, but DAVID itself moved to
+>   <https://davidbioinformatics.nih.gov> in March 2024 and is actively maintained (2025
+>   update: [NAR 54(W1):W367–W373](https://doi.org/10.1093/nar/gkag470)); its SOAP web service
+>   now requires a registered email (`--david-email`). Sources combine arbitrarily via
+>   `--enrich-go` / `--enrich-kegg` / `--enrich-david` (def: `go,kegg`, or `david` — the
+>   original pipeline behavior — if `--david-email` is set). DAVID results keep the original
+>   `termClusterReport.txt` format (plus a heatmap-compatible TSV); every selected source feeds
+>   one matplotlib heatmap. Each source is independent and non-fatal; results go to
+>   `Enrichment/enrichment_GO.tsv`, `Enrichment/enrichment_KEGG.tsv`,
+>   `Enrichment/enrichment_DAVID.tsv`, `Enrichment/aux_table.csv` and the heatmap.
 > - **Faster whole-genome prediction**: the dominant IntaRNA phase no longer leaves most cores
 >   idle. Each per-organism IntaRNA job now receives `floor(cores / organisms)` internal threads
 >   (max 32), and NCBI genome downloads and region parsing are parallelized. Threading is
@@ -109,8 +114,8 @@ pixi run check-env
 
 This smoke-tests every dependency: all required binaries (IntaRNA, mafft, clustalo, `distmat`,
 `fneighbor`, domclust, `makeblastdb`/`blastp`, R, perl, python, ImageMagick `convert`, zip),
-the required perl modules, the R packages, and the python packages (`numpy`, `matplotlib`).
-All lines should read `OK`.
+the required perl modules, the R packages, and the python packages (`numpy`, `matplotlib`,
+`suds`). All lines should read `OK`.
 
 ## <a name="deps" /> Dependency notes
 
@@ -124,7 +129,8 @@ newer (or different) versions break the pipeline:
 | `domclust` | `=1.2.8a` | No newer release exists. |
 
 Everything else — `blast` (blast+), `mafft`, `clustalo`, `embassy-phylip` (`fneighbor`), perl +
-BioPerl/Bio-EUtilities, R + `seqinr`/`robustrankaggreg`/`pheatmap`, python + `numpy`/`matplotlib`,
+BioPerl/Bio-EUtilities, R + `seqinr`/`robustrankaggreg`/`pheatmap`, python +
+`numpy`/`matplotlib`/`suds` (SOAP client for the DAVID web service),
 ImageMagick, and the GNU coreutils — is at the latest available version. The complete, exact
 dependency set is recorded in [`pixi.lock`](pixi.lock).
 
@@ -150,11 +156,20 @@ Notes:
   accessions (`NC_XXXXXX` / `NZ_*`) listed in `coprarna_aux/kegg2refseqnew.csv`; no gap characters;
   the first sequence is the organism of interest. Genomes for all organisms are downloaded
   automatically (or can be pre-placed as `.gb` files in the run directory to skip the download).
-- `--enrich`: computes local GO (NCBI gene2go) + KEGG pathway enrichment for the given amount
-  of top predictions. The first run downloads gene2go.gz (~1.4 GB) once into the repository's
-  `data_cache/` directory and reuses it afterwards. Both sources are optional and non-fatal:
-  organisms without GO/KEGG annotations simply produce no enrichment (a notice is written to
-  `Enrichment/enrichment_unavailable.txt`).
+- `--enrich`: computes functional enrichment for the given amount of top predictions. Sources
+  are selectable in any combination: `--enrich-go` (local, NCBI gene2go), `--enrich-kegg`
+  (local, KEGG pathways) and `--enrich-david` (DAVID web service). With no source flags the
+  default is `go,kegg` — or `david` (the original CopraRNA behavior) if `--david-email` is set.
+  - The local sources download gene2go.gz (~1.4 GB) once into the repository's `data_cache/`
+    directory on the first run and reuse it afterwards. Both are optional and non-fatal:
+    organisms without GO/KEGG annotations simply produce no enrichment.
+  - DAVID: the web service moved to <https://davidbioinformatics.nih.gov> and now requires a
+    registered email — pass it with `--david-email` (it is only used to authenticate against
+    DAVID at runtime). Register at
+    <https://davidbioinformatics.nih.gov/webservice/register.htm> (organization email).
+    `--enrich-david` without a (registered) email prints a warning and skips DAVID while the
+    other sources continue. If no source
+    returns enrichment, a notice is written to `Enrichment/enrichment_unavailable.txt`.
 
 The following options are available:
 
@@ -183,7 +198,9 @@ The following options are available:
     - '2' for overall consensus based prediction
 - `--verbose` : switch to print verbose output to terminal during computation (def:off)
 - `--noclean` : switch to prevent removal of temporary files (def:off)
-- `--enrich` : if entered then local GO/KEGG functional enrichment is calculated for the given amount of top predictions (def:off; see notes above)
+- `--enrich` : if entered then functional enrichment is calculated for the given amount of top predictions (def:off; see notes above)
+- `--enrich-go` / `--enrich-kegg` / `--enrich-david` : select the enrichment source(s), any combination (def: none of these set -> `go,kegg`, or `david` if `--david-email` is set)
+- `--david-email` : email registered with the DAVID web service; required for `--enrich-david` (def: none)
 - `--nooi` : if set then the CopraRNA2 prediction mode is set not to focus on the organism of interest (def:off)
 - `--ooifilt` : post processing filter for organism of interest p-value 0=off (def:0)
 - `--root` : specifies root function to apply to the weights (def:1)

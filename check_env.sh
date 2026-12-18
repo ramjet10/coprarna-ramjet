@@ -61,6 +61,7 @@ echo
 echo "== Python packages =="
 check "python: numpy"      python -c 'import numpy'
 check "python: matplotlib" python -c 'import matplotlib'
+check "python: suds"       python -c 'import suds.client'
 
 echo
 if [ "$FAIL" -eq 0 ]; then
